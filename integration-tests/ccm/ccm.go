@@ -54,7 +54,7 @@ func execCcm(arg ...string) (string, error) {
 func Create(name string, version string, serverType env.ServerType) (string, error) {
 	switch serverType {
 	case env.ServerTypeDse:
-		return execCcm("create", name, "-v", version, "--dse")
+		return execCcm("create", name, "-v", version, "--dse", "--dse-username", "none", "--dse-password", "none")
 	case env.ServerTypeHcd:
 		return execCcm("create", name, "-v", version, "--hcd")
 	default:
