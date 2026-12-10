@@ -225,7 +225,7 @@ jobs:
 
           go install github.com/jstemmer/go-junit-report/v2@latest
 
-          CCM_VERSION="0e20102c1cad99104969239f1ac375b6fcaa7bbc"
+          CCM_VERSION="18b4dcffdced4b3183dd99a22c78e4b4d567c697"
           export CCM_VERSION
           echo "Install CCM ${CCM_VERSION}"
           pip install "git+https://github.com/apache/cassandra-ccm.git@${CCM_VERSION}"
