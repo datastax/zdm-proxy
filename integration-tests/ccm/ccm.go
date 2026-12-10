@@ -67,8 +67,6 @@ func Add(seed bool, address string, remoteDebugPort int, jmxPort int, name strin
 		"-i", address, "-r", fmt.Sprintf("%d", remoteDebugPort), "-j", fmt.Sprintf("%d", jmxPort), name}
 	if serverType == env.ServerTypeDse {
 		addArgs = append(addArgs, "--dse")
-	} else if serverType == env.ServerTypeHcd {
-		addArgs = append(addArgs, "--hcd")
 	}
 	if seed {
 		return execCcm(append([]string{"add", "-s"}, addArgs...)...)
