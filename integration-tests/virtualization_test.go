@@ -732,7 +732,7 @@ func TestInterceptedQueries(t *testing.T) {
 			checkRowsResultFunc := func(t *testing.T, testVars testDefinition, queryResponseFrame *frame.Frame) {
 				queryRowsResult, ok := queryResponseFrame.Body.Message.(*message.RowsResult)
 				require.True(t, ok, queryResponseFrame.Body.Message)
-				if env.IsDse && isCcm {
+				if env.IsDse() && isCcm {
 					// skip validation of columns when DSE is used with CCM, maybe we can add DSE columns here in the future
 					return
 				}

@@ -12,7 +12,7 @@ type Cluster struct {
 	name                string
 	version             string
 	initialContactPoint string
-	isDse               bool
+	serverType          env.ServerType
 	numberOfSeedNodes   int
 
 	startNodeIndex int
@@ -21,12 +21,12 @@ type Cluster struct {
 	singleNode bool
 }
 
-func newCluster(name string, version string, isDse bool, startNodeIndex int, numberOfSeedNodes int) *Cluster {
+func newCluster(name string, version string, serverType env.ServerType, startNodeIndex int, numberOfSeedNodes int) *Cluster {
 	return &Cluster{
 		name:                name,
 		version:             version,
 		initialContactPoint: fmt.Sprintf("127.0.0.%d", startNodeIndex),
-		isDse:               isDse,
+		serverType:          serverType,
 		numberOfSeedNodes:   numberOfSeedNodes,
 		startNodeIndex:      startNodeIndex,
 		session:             nil,
@@ -36,7 +36,11 @@ func newCluster(name string, version string, isDse bool, startNodeIndex int, num
 
 func GetNewCluster(id uint64, startNodeIndex int, numberOfNodes int, start bool) (*Cluster, error) {
 	name := fmt.Sprintf("test_cluster%d", id)
-	cluster := newCluster(name, env.ServerVersion, env.IsDse, startNodeIndex, numberOfNodes)
+	version := env.ServerVersion
+	if env.IsHcd() {
+		version = env.HcdVersion
+	}
+	cluster := newCluster(name, version, env.Server, startNodeIndex, numberOfNodes)
 	err := cluster.Create(numberOfNodes, start)
 	if err != nil {
 		return nil, err
@@ -65,7 +69,7 @@ func (ccmCluster *Cluster) GetNumberOfSeedNodes() int {
 }
 
 func (ccmCluster *Cluster) Create(numberOfNodes int, start bool) error {
-	_, err := Create(ccmCluster.name, ccmCluster.version, ccmCluster.isDse)
+	_, err := Create(ccmCluster.name, ccmCluster.version, ccmCluster.serverType)
 
 	if err != nil {
 		Remove(ccmCluster.name)
@@ -80,7 +84,7 @@ func (ccmCluster *Cluster) Create(numberOfNodes int, start bool) error {
 			2000+nodeIndex*100,
 			7000+nodeIndex*100,
 			fmt.Sprintf("node%d", nodeIndex),
-			ccmCluster.isDse)
+			ccmCluster.serverType)
 
 		if err != nil {
 			Remove(ccmCluster.name)
@@ -160,7 +164,7 @@ func (ccmCluster *Cluster) AddNode(index int) error {
 		2000+nodeIndex*100,
 		7000+nodeIndex*100,
 		fmt.Sprintf("node%d", nodeIndex),
-		ccmCluster.isDse)
+		ccmCluster.serverType)
 	return err
 }
 

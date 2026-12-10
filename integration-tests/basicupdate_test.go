@@ -88,7 +88,7 @@ func TestCompression(t *testing.T) {
 		t.Run(compressor.Name(), func(t *testing.T) {
 			// Connect to proxy as a "client"
 			cluster := utils.NewCluster("127.0.0.1", "", "", 14002)
-			if !env.IsDse && env.CompareServerVersion("4.0.0") >= 0 && compressor.Name() == "snappy" {
+			if !env.IsDse() && env.CompareServerVersion("4.0.0") >= 0 && compressor.Name() == "snappy" {
 				cluster.ProtoVersion = 4 // v5 doesn't support snappy
 			}
 			cluster.Compressor = compressor

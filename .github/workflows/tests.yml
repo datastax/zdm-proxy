@@ -145,7 +145,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        cassandra_version: [ '2.2.19', '3.11.19', '4.1.9', '5.0.6', 'dse-5.1.48', 'dse-6.8.61', 'dse-6.9.9' ]
+        cassandra_version: [ '2.2.19', '3.11.19', '4.1.9', '5.0.6', 'dse-5.1.48', 'dse-6.8.61', 'dse-6.9.9', 'hcd-2.0.7' ]
         runner: [ ubuntu-latest ]
         include:
           - cassandra_version: '5.0.6'
@@ -165,39 +165,44 @@ jobs:
           path: ~/.ccm/repository
           key: ${{ runner.os }}-ccm-${{ matrix.cassandra_version }}
 
-      - name: Prepare DSE artifacts for CCM
-        if: ${{ startsWith(matrix.cassandra_version, 'dse-') && !github.event.pull_request.head.repo.fork }}
+      - name: Prepare DSE/HCD artifacts for CCM
+        if: ${{ (startsWith(matrix.cassandra_version, 'dse-') || startsWith(matrix.cassandra_version, 'hcd-')) && !github.event.pull_request.head.repo.fork }}
         env:
           DSE_DOWNLOAD_BASE_URL: ${{ secrets.DSE_DOWNLOAD_BASE_URL }}
           DSE_DOWNLOAD_USERNAME: ${{ secrets.DSE_DOWNLOAD_USERNAME }}
           DSE_DOWNLOAD_PASSWORD: ${{ secrets.DSE_DOWNLOAD_PASSWORD }}
+          MATRIX_VERSION: ${{ matrix.cassandra_version }}
         run: |
-          DSE_VERSION="${{ matrix.cassandra_version }}"
-          DSE_VERSION="${DSE_VERSION#dse-}"
-          DSE_TARBALL_URL="${DSE_DOWNLOAD_BASE_URL}/${{ matrix.cassandra_version }}-bin.tar.gz"
-          DSE_VERSION_DIR="${HOME}/.ccm/repository/${DSE_VERSION}"
-          DSE_TARBALL_PATH="${RUNNER_TEMP}/dse-${DSE_VERSION}.tar.gz"
+          # matrix value is "<product>-<version>", e.g. dse-6.9.9 or hcd-2.0.7
+          PRODUCT="${MATRIX_VERSION%%-*}"
+          VERSION="${MATRIX_VERSION#*-}"
+          MAJOR_MINOR="$(echo "${VERSION}" | cut -d. -f1,2)"
+
+          PACKAGE_REPO="datastax-team-${PRODUCT}-packages-release-generic-local"
+          TARBALL_URL="${DSE_DOWNLOAD_BASE_URL%/}/${PACKAGE_REPO}/${MAJOR_MINOR}/${PRODUCT}-${VERSION}-bin.tar.gz"
+          VERSION_DIR="${HOME}/.ccm/repository/${VERSION}"
+          TARBALL_PATH="${RUNNER_TEMP}/${PRODUCT}-${VERSION}.tar.gz"
 
           mkdir -p ~/.ccm/repository
 
-          if [[ -d "${DSE_VERSION_DIR}" ]]; then
-            echo "Reusing existing extracted DSE directory at ${DSE_VERSION_DIR}"
+          if [[ -d "${VERSION_DIR}" ]]; then
+            echo "Reusing existing extracted ${PRODUCT} directory at ${VERSION_DIR}"
           else
             if [[ -z "${DSE_DOWNLOAD_USERNAME}" || -z "${DSE_DOWNLOAD_PASSWORD}" ]]; then
-              echo "DSE_DOWNLOAD_USERNAME and DSE_DOWNLOAD_PASSWORD must both be set to download DSE artifacts"
+              echo "DSE_DOWNLOAD_USERNAME and DSE_DOWNLOAD_PASSWORD must both be set to download ${PRODUCT} artifacts"
               exit 1
             fi
 
-            wget --user "${DSE_DOWNLOAD_USERNAME}" --password "${DSE_DOWNLOAD_PASSWORD}" -O "${DSE_TARBALL_PATH}" "${DSE_TARBALL_URL}"
+            wget --user "${DSE_DOWNLOAD_USERNAME}" --password "${DSE_DOWNLOAD_PASSWORD}" -O "${TARBALL_PATH}" "${TARBALL_URL}"
 
-            mkdir -p "${DSE_VERSION_DIR}"
-            tar -xzf "${DSE_TARBALL_PATH}" -C "${DSE_VERSION_DIR}" --strip-components=1
-            rm -f "${DSE_TARBALL_PATH}"
+            mkdir -p "${VERSION_DIR}"
+            tar -xzf "${TARBALL_PATH}" -C "${VERSION_DIR}" --strip-components=1
+            rm -f "${TARBALL_PATH}"
           fi
 
       - name: Run
         id: run
-        if: ${{ !startsWith(matrix.cassandra_version, 'dse-') || !github.event.pull_request.head.repo.fork }}
+        if: ${{ !(startsWith(matrix.cassandra_version, 'dse-') || startsWith(matrix.cassandra_version, 'hcd-')) || !github.event.pull_request.head.repo.fork }}
         run: |
           sudo apt update
           
@@ -208,7 +213,7 @@ jobs:
           export JAVA8_HOME=/usr/lib/jvm/java-8-openjdk-${JVM_ARCH}
           export JAVA11_HOME=/usr/lib/jvm/java-11-openjdk-${JVM_ARCH}
           export JAVA_HOME=/usr/lib/jvm/java-8-openjdk-${JVM_ARCH}
-          if [[ "${{ matrix.cassandra_version }}" == dse-6.9* ]]; then
+          if [[ "${{ matrix.cassandra_version }}" == dse-6.9* || "${{ matrix.cassandra_version }}" == hcd-* ]]; then
             export JAVA_HOME=$JAVA11_HOME
           fi
           export PATH=$JAVA_HOME/bin:$PATH
