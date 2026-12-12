@@ -12,7 +12,7 @@ import (
 )
 
 func TestSaiSelect(t *testing.T) {
-	if !(env.IsDse && env.CompareServerVersion("6.9") >= 0) {
+	if !(env.IsDse() && env.CompareServerVersion("6.9") >= 0) {
 		t.Skip("Test requires DSE 6.9 cluster")
 	}
 

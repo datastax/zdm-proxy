@@ -10,6 +10,8 @@ import (
 	"time"
 
 	log "github.com/sirupsen/logrus"
+
+	"github.com/datastax/zdm-proxy/integration-tests/env"
 )
 
 const cmdTimeout = 5 * time.Minute
@@ -49,19 +51,21 @@ func execCcm(arg ...string) (string, error) {
 	return output, nil
 }
 
-func Create(name string, version string, isDse bool) (string, error) {
-	if isDse {
+func Create(name string, version string, serverType env.ServerType) (string, error) {
+	switch serverType {
+	case env.ServerTypeDse:
 		return execCcm("create", name, "-v", version, "--dse")
-	} else {
+	case env.ServerTypeHcd:
+		return execCcm("create", name, "-v", version, "--hcd")
+	default:
 		return execCcm("create", name, "-v", version)
 	}
-
 }
 
-func Add(seed bool, address string, remoteDebugPort int, jmxPort int, name string, isDse bool) (string, error) {
+func Add(seed bool, address string, remoteDebugPort int, jmxPort int, name string, serverType env.ServerType) (string, error) {
 	var addArgs = []string{
 		"-i", address, "-r", fmt.Sprintf("%d", remoteDebugPort), "-j", fmt.Sprintf("%d", jmxPort), name}
-	if isDse {
+	if serverType == env.ServerTypeDse {
 		addArgs = append(addArgs, "--dse")
 	}
 	if seed {
