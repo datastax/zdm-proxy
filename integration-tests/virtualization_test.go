@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/apache/cassandra-gocql-driver/v2"
+	gocql "github.com/apache/cassandra-gocql-driver/v2"
 	"github.com/datastax/go-cassandra-native-protocol/client"
 	"github.com/datastax/go-cassandra-native-protocol/datacodec"
 	"github.com/datastax/go-cassandra-native-protocol/frame"
@@ -732,7 +732,7 @@ func TestInterceptedQueries(t *testing.T) {
 			checkRowsResultFunc := func(t *testing.T, testVars testDefinition, queryResponseFrame *frame.Frame) {
 				queryRowsResult, ok := queryResponseFrame.Body.Message.(*message.RowsResult)
 				require.True(t, ok, queryResponseFrame.Body.Message)
-				if env.IsDse && isCcm {
+				if env.IsDse() && isCcm {
 					// skip validation of columns when DSE is used with CCM, maybe we can add DSE columns here in the future
 					return
 				}
@@ -770,20 +770,22 @@ func TestInterceptedQueries(t *testing.T) {
 						case "gossip_generation":
 							gossip, ok := dest.(int32)
 							require.True(t, ok)
-							require.NotNil(t, gossip)
 							require.Greater(t, gossip, int32(0))
 						case "cql_version":
 							cqlV, ok := dest.(string)
 							require.True(t, ok)
-							require.NotNil(t, cqlV)
 							require.NotEqual(t, "", cqlV)
 						case "thrift_version":
 							thriftV, ok := dest.(string)
 							require.True(t, ok)
-							require.NotNil(t, thriftV)
 							require.NotEqual(t, "", thriftV)
 						default:
-							if wasNull {
+							if queryRowsResult.Metadata.Columns[j].Name == "release_version" && env.IsHcd() {
+								versionStr, ok := dest.(string)
+								require.True(t, ok)
+								require.NotEqual(t, "", versionStr)
+								require.Truef(t, strings.HasPrefix(versionStr, env.CassandraVersion), "expected a release_version with a prefix of %s, but got %s", env.CassandraVersion, versionStr)
+							} else if wasNull {
 								require.Nil(t, expectedVals[i][j], queryRowsResult.Metadata.Columns[j].Name)
 							} else {
 								require.Equal(t, expectedVals[i][j], dest, queryRowsResult.Metadata.Columns[j].Name)

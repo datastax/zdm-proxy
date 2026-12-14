@@ -23,9 +23,18 @@ func TestSimultaneousConnections(t *testing.T) {
 	ccmSetup, err := setup.NewTemporaryCcmTestSetup(t, false, false)
 	require.Nil(t, err)
 	defer ccmSetup.Cleanup()
-	err = ccmSetup.Origin.UpdateConf("authenticator: PasswordAuthenticator")
+	authConf := []string{"authenticator: PasswordAuthenticator"}
+	if env.IsHcd() {
+		// HCD's default authenticator (AdvancedAuthenticator) is disabled by default, enable it with the internal scheme.
+		// PasswordAuthenticator can't be used with HCD's default role manager (AdvancedRoleManager).
+		authConf = []string{
+			"authenticator.parameters.enabled: true",
+			"authenticator.parameters.default_scheme: internal",
+		}
+	}
+	err = ccmSetup.Origin.UpdateConf(authConf...)
 	require.Nil(t, err)
-	err = ccmSetup.Target.UpdateConf("authenticator: PasswordAuthenticator")
+	err = ccmSetup.Target.UpdateConf(authConf...)
 	require.Nil(t, err)
 
 	err = ccmSetup.Start(nil, "-Dcassandra.superuser_setup_delay_ms=0")
@@ -102,7 +111,7 @@ func TestSimultaneousConnections(t *testing.T) {
 					for testCtx.Err() == nil {
 						qCtx, fn := context.WithTimeout(testCtx, 10*time.Second)
 						qry := "SELECT * FROM system_schema.keyspaces"
-						if (!env.IsDse && env.CompareServerVersion("3.0.0") < 0) || (env.IsDse && env.CompareServerVersion("5.0.0") < 0) {
+						if (!env.IsDse() && env.CompareServerVersion("3.0.0") < 0) || (env.IsDse() && env.CompareServerVersion("5.0.0") < 0) {
 							qry = "SELECT * FROM system.schema_keyspaces"
 						}
 						q := goCqlSession.Query(qry).WithContext(qCtx)

@@ -18,12 +18,21 @@ const (
 	TargetNodes = 1
 )
 
+type ServerType string
+
+const (
+	ServerTypeCassandra ServerType = "cassandra"
+	ServerTypeDse       ServerType = "dse"
+	ServerTypeHcd       ServerType = "hcd"
+)
+
 var Rand = rand.New(rand.NewSource(time.Now().UTC().UnixNano()))
 var ServerVersion string
 var CassandraVersion string
 var DseVersion string
+var HcdVersion string
 var ServerVersionLogStr string
-var IsDse bool
+var Server ServerType
 var RunCcmTests bool
 var RunMockTests bool
 var RunAllTlsTests bool
@@ -80,18 +89,25 @@ func InitGlobalVars() {
 	Debug = *flags["DEBUG"].(*bool)
 
 	if DseVersion != "" {
-		IsDse = true
+		Server = ServerTypeDse
 		ServerVersion = DseVersion
+	} else if strings.HasPrefix(CassandraVersion, "hcd-") {
+		// HCD is based on Cassandra: ServerVersion holds the equivalent Cassandra version so that version
+		// comparisons work as for Cassandra, while HcdVersion is the version used to create the CCM cluster
+		Server = ServerTypeHcd
+		HcdVersion = strings.TrimPrefix(CassandraVersion, "hcd-")
+		ServerVersion = hcdCassandraVersion(HcdVersion)
+		CassandraVersion = ServerVersion
 	} else {
 		split := strings.SplitAfter(CassandraVersion, "dse-")
 		if len(split) == 2 {
-			IsDse = true
+			Server = ServerTypeDse
 			ServerVersion = split[1]
 			DseVersion = ServerVersion
 			CassandraVersion = ""
 		} else {
+			Server = ServerTypeCassandra
 			ServerVersion = CassandraVersion
-			IsDse = false
 		}
 	}
 
@@ -126,6 +142,14 @@ func InitGlobalVars() {
 	if strings.ToLower(runAllTlsTests) == "true" {
 		RunAllTlsTests = true
 	}
+}
+
+func IsDse() bool {
+	return Server == ServerTypeDse
+}
+
+func IsHcd() bool {
+	return Server == ServerTypeHcd
 }
 
 func CompareServerVersion(version string) int {
@@ -191,7 +215,7 @@ func SupportsProtocolVersion(protoVersion primitive.ProtocolVersion) bool {
 
 func supportedProtocolVersions() []primitive.ProtocolVersion {
 	v := parseVersion(ServerVersion)
-	if IsDse {
+	if IsDse() {
 		if v[0] >= 6 {
 			return []primitive.ProtocolVersion{
 				primitive.ProtocolVersion3, primitive.ProtocolVersion4,
@@ -230,12 +254,22 @@ func supportedProtocolVersions() []primitive.ProtocolVersion {
 		}
 	}
 
-	panic(fmt.Sprintf("Unsupported server version IsDse=%v Version=%v", IsDse, ServerVersion))
+	panic(fmt.Sprintf("Unsupported server version IsDse=%v Version=%v", IsDse(), ServerVersion))
+}
+
+// hcdCassandraVersion returns the Cassandra version that the given HCD version is based on.
+func hcdCassandraVersion(hcdVersion string) string {
+	if parseVersion(hcdVersion)[0] == 2 {
+		return "5.0.7"
+	}
+	panic(fmt.Sprintf("Unsupported HCD version %v", hcdVersion))
 }
 
 func serverVersionLogString() string {
-	if IsDse {
+	if IsDse() {
 		return fmt.Sprintf("dse-%v", ServerVersion)
+	} else if IsHcd() {
+		return fmt.Sprintf("hcd-%v (cassandra %v)", HcdVersion, ServerVersion)
 	} else {
 		return ServerVersion
 	}
