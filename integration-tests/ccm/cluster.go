@@ -96,6 +96,7 @@ func (ccmCluster *Cluster) Create(numberOfNodes int, start bool) error {
 		_, err = Start(fmt.Sprintf("-Dcassandra.ring_delay_ms=%v", ccmCluster.GetDelayMs()))
 
 		if err != nil {
+			err = withNodeLogs(ccmCluster.name, err)
 			Remove(ccmCluster.name)
 			return err
 		}
@@ -104,6 +105,7 @@ func (ccmCluster *Cluster) Create(numberOfNodes int, start bool) error {
 		ccmCluster.session, err = gocqlCluster.CreateSession()
 
 		if err != nil {
+			err = withNodeLogs(ccmCluster.name, err)
 			Remove(ccmCluster.name)
 			return err
 		}
@@ -128,7 +130,7 @@ func (ccmCluster *Cluster) Start(jvmArgs ...string) error {
 		return err
 	}
 	_, err = Start(append(jvmArgs, fmt.Sprintf("-Dcassandra.ring_delay_ms=%v", ccmCluster.GetDelayMs()))...)
-	return err
+	return withNodeLogs(ccmCluster.name, err)
 }
 
 func (ccmCluster *Cluster) Stop() error {
@@ -137,7 +139,7 @@ func (ccmCluster *Cluster) Stop() error {
 		return err
 	}
 	_, err = Stop()
-	return err
+	return withNodeLogs(ccmCluster.name, err)
 }
 
 func (ccmCluster *Cluster) SwitchToThis() error {
@@ -173,14 +175,14 @@ func (ccmCluster *Cluster) StartNode(index int, jvmArgs ...string) error {
 	nodeIndex := ccmCluster.startNodeIndex + index
 	_, err := StartNode(fmt.Sprintf("node%d", nodeIndex),
 		append(jvmArgs, fmt.Sprintf("-Dcassandra.ring_delay_ms=%v", ccmCluster.GetDelayMs()))...)
-	return err
+	return withNodeLogs(ccmCluster.name, err)
 }
 
 func (ccmCluster *Cluster) StopNode(index int, jvmArgs ...string) error {
 	ccmCluster.SwitchToThis()
 	nodeIndex := ccmCluster.startNodeIndex + index
 	_, err := StopNode(fmt.Sprintf("node%d", nodeIndex))
-	return err
+	return withNodeLogs(ccmCluster.name, err)
 }
 
 func (ccmCluster *Cluster) RemoveNode(index int) error {
